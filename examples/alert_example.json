@@ -1,0 +1,8 @@
+{
+  "symbol": "AAPL",
+  "time": "2024-01-01T12:00:00Z",
+  "price": 175.4,
+  "rsi": 72.1,
+  "side": "short",
+  "notes": "example alert payload from TradingView"
+}

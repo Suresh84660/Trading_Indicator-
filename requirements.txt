@@ -1,0 +1,9 @@
+pandas
+numpy
+flask
+pytest
+pytest-cov
+requests
+yfinance
+matplotlib
+python-dotenv

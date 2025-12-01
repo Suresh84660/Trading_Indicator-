@@ -1,0 +1,92 @@
+// Pine v5 - Dynamic session levels (runs on any chart and uses on-chart data)
+//@version=5
+indicator("Session Levels (Yesterday + Today, dynamic)", overlay=true)
+
+// Inputs
+sessionStart = input.time(defval=timestamp("09:30"), title="Session start (time of day)")
+sessionEnd   = input.time(defval=timestamp("16:00"), title="Session end (time of day)")
+showLabels   = input.bool(true, "Show labels")
+lineWidth    = input.int(2, "Line width")
+colorYesterday = input.color(color.new(color.red, 10), "Yesterday lines")
+colorToday     = input.color(color.new(color.green, 10), "Today lines")
+
+// --- Helpers: get yesterday's OHLC (D timeframe) ---
+// request.security with 'D' and offset [1] gives the previous full-day value
+prev_day_high  = request.security(syminfo.tickerid, "D", high[1])
+prev_day_low   = request.security(syminfo.tickerid, "D", low[1])
+prev_day_close = request.security(syminfo.tickerid, "D", close[1])
+
+// --- Intraday aggregation: today's highs/lows so far (reset when new session starts) ---
+is_new_session = ta.change(time('D')) != 0
+var int day_start_index = na
+if is_new_session
+    day_start_index := bar_index
+
+var float today_high = na
+var float today_low = na
+var float today_open = na
+if is_new_session
+    today_high := high
+    today_low := low
+    today_open := open
+else
+    today_high := math.max(nz(today_high, high), high)
+    today_low  := math.min(nz(today_low, low), low)
+    today_open := nz(today_open, open)
+
+// --- Function: draw or update a horizontal line from the day's start bar ---
+f_draw_level(_label, _value, _color) =>
+    var line result = na
+    if not na(_value) and not na(day_start_index)
+        // only create once (on the last bar) to avoid re-creating every bar
+        if barstate.islast and na(result)
+            result := line.new(x1=day_start_index, y1=_value, x2=bar_index + 1, y2=_value, xloc=xloc.bar_index, extend=extend.right, color=_color, width=lineWidth)
+        if barstate.islast and showLabels
+            label.new(bar_index, _value, text=_label + ": " + str.tostring(_value, format.mintick), xloc=xloc.bar_index, yloc=yloc.price, style=label.style_label_right, color=_color, textcolor=color.white)
+    result
+
+// Draw yesterday levels and today's levels
+_y_high_line = f_draw_level("yesterday_high", prev_day_high, colorYesterday)
+_y_low_line  = f_draw_level("yesterday_low", prev_day_low, colorYesterday)
+_y_close_line = f_draw_level("yesterday_close", prev_day_close, colorYesterday)
+
+_t_high_line = f_draw_level("today_high_so_far", today_high, colorToday)
+_t_low_line  = f_draw_level("today_low_so_far", today_low, colorToday)
+_t_open_line = f_draw_level("today_open", today_open, colorToday)
+
+// Alert conditions for crossing
+cross_up_yh = ta.crossover(close, prev_day_high)
+cross_dn_yh = ta.crossunder(close, prev_day_high)
+cross_up_yl = ta.crossover(close, prev_day_low)
+cross_dn_yl = ta.crossunder(close, prev_day_low)
+cross_up_yc = ta.crossover(close, prev_day_close)
+cross_dn_yc = ta.crossunder(close, prev_day_close)
+
+cross_up_th = ta.crossover(close, today_high)
+cross_dn_th = ta.crossunder(close, today_high)
+cross_up_tl = ta.crossover(close, today_low)
+cross_dn_tl = ta.crossunder(close, today_low)
+cross_up_to = ta.crossover(close, today_open)
+cross_dn_to = ta.crossunder(close, today_open)
+
+alertcondition(cross_up_yh, title="Crossed above yesterday_high", message="price crossed above yesterday_high={{plot_0}}")
+alertcondition(cross_dn_yh, title="Crossed below yesterday_high", message="price crossed below yesterday_high={{plot_0}}")
+alertcondition(cross_up_yl, title="Crossed above yesterday_low", message="price crossed above yesterday_low={{plot_1}}")
+alertcondition(cross_dn_yl, title="Crossed below yesterday_low", message="price crossed below yesterday_low={{plot_1}}")
+alertcondition(cross_up_yc, title="Crossed above yesterday_close", message="price crossed above yesterday_close={{plot_2}}")
+alertcondition(cross_dn_yc, title="Crossed below yesterday_close", message="price crossed below yesterday_close={{plot_2}}")
+
+alertcondition(cross_up_th, title="Crossed above today_high_so_far", message="price crossed above today_high_so_far={{plot_3}}")
+alertcondition(cross_dn_th, title="Crossed below today_high_so_far", message="price crossed below today_high_so_far={{plot_3}}")
+alertcondition(cross_up_tl, title="Crossed above today_low_so_far", message="price crossed above today_low_so_far={{plot_4}}")
+alertcondition(cross_dn_tl, title="Crossed below today_low_so_far", message="price crossed below today_low_so_far={{plot_4}}")
+alertcondition(cross_up_to, title="Crossed above today_open", message="price crossed above today_open={{plot_5}}")
+alertcondition(cross_dn_to, title="Crossed below today_open", message="price crossed below today_open={{plot_5}}")
+
+// Plot invisible plots so TradingView alert placeholders can reference them (plot order matters)
+plot(prev_day_high, "prev_day_high", color=colorYesterday, display=display.none)
+plot(prev_day_low, "prev_day_low", color=colorYesterday, display=display.none)
+plot(prev_day_close, "prev_day_close", color=colorYesterday, display=display.none)
+plot(today_high, "today_high", color=colorToday, display=display.none)
+plot(today_low, "today_low", color=colorToday, display=display.none)
+plot(today_open, "today_open", color=colorToday, display=display.none)

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+coverage.xml
+.venv/
+outputs/
+pine/generated_levels*.pine
+.env
+.env.*
+.DS_Store

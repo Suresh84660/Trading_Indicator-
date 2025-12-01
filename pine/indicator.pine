@@ -1,0 +1,24 @@
+// Pine v5: RSI + EMA combined example
+//@version=5
+indicator("RSI + EMA Signal (Python -> Pine)", overlay=true)
+
+// Inputs
+rsiLen = input.int(14, "RSI Length")
+emaLen = input.int(50, "EMA Length")
+rsiOB = input.int(70, "RSI Overbought")
+rsiOS = input.int(30, "RSI Oversold")
+
+src = close
+rsi = ta.rsi(src, rsiLen)
+ema = ta.ema(src, emaLen)
+
+long = ta.crossover(rsi, rsiOS) and src > ema
+short = ta.crossunder(rsi, rsiOB) and src < ema
+
+plot(ema, color=color.orange, title="EMA")
+plotshape(long, style=shape.triangleup, location=location.belowbar, color=color.green, title="Long")
+plotshape(short, style=shape.triangledown, location=location.abovebar, color=color.red, title="Short")
+
+plot(rsi, title="RSI", color=color.blue, transp=60, display=display.none)
+hline(rsiOB, color=color.red)
+hline(rsiOS, color=color.green)
